@@ -3,7 +3,7 @@
 import sqlite3
 
 from flask import Flask, g, jsonify, request
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 DATABASE = "recipes.db"
 
@@ -88,6 +88,44 @@ def register():
             }
         ),
         201,
+    )
+
+
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True)
+
+    if not data:
+        return jsonify({"error": "JSON body is required"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not isinstance(username, str) or not username.strip():
+        return jsonify({"error": "username and password are required"}), 400
+
+    if not isinstance(password, str) or not password:
+        return jsonify({"error": "username and password are required"}), 400
+
+    row = get_db().execute(
+        """
+        SELECT user_id, username, password_hash
+        FROM users
+        WHERE username = ?
+        """,
+        (username.strip(),),
+    ).fetchone()
+
+    if row is None or not check_password_hash(
+        row["password_hash"], password
+    ):
+        return jsonify({"error": "invalid username or password"}), 401
+
+    return jsonify(
+        {
+            "user_id": row["user_id"],
+            "username": row["username"],
+        }
     )
 
 
@@ -211,3 +249,4 @@ def delete_recipe(recipe_id):
 
 if __name__ == "__main__":
     app.run(debug=True)
+    
